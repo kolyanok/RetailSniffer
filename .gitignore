@@ -1,0 +1,21 @@
+# Local recordings and installation state
+captures/
+backups/
+prepared-client/
+installation.json
+verification.json
+*.pkt
+*.pcap
+*.pcapng
+*.log
+*.app/
+
+# Build and test outputs
+*.dylib
+*.o
+*.dSYM/
+__pycache__/
+*.py[cod]
+.test-work.*/
+dist/
+.DS_Store
