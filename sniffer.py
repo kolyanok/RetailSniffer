@@ -21,7 +21,7 @@ import uuid
 
 PACKAGE = Path(__file__).resolve().parent
 DEFAULT_APP = Path('/Applications/World of Warcraft/_retail_/World of Warcraft.app')
-BUILD = 71240
+BUILD = 71263
 SOCKET_TIMEOUT = 2.0
 MAX_RESPONSE = 8192
 MAX_REQUEST = 4096
@@ -127,15 +127,19 @@ def discover(pid=None, *, deadline=None):
     return endpoints
 
 
-def choose_endpoint(pid=None, *, wait_seconds=WAIT_SECONDS):
+def choose_endpoint(pid=None, *, wait_seconds=WAIT_SECONDS, check_client=None):
     deadline = time.monotonic() + wait_seconds
     observed_statuses = {}
     while True:
+        if check_client is not None:
+            check_client()
         last_statuses = discover(pid, deadline=deadline)
         observed_statuses.update((endpoint.pid, endpoint) for endpoint in last_statuses)
         ready = [endpoint for endpoint in last_statuses
                  if endpoint.status['ok'] and endpoint.status['ready']]
         if len(ready) == 1:
+            if check_client is not None:
+                check_client()
             return ready[0]
         if len(ready) > 1:
             choices = ', '.join(str(endpoint.pid) for endpoint in ready)
@@ -148,7 +152,8 @@ def choose_endpoint(pid=None, *, wait_seconds=WAIT_SECONDS):
                        for endpoint in observed_statuses.values())
     selected = f' with PID {pid}' if pid is not None else ''
     message = (f'No ready diagnostic WoW Retail {BUILD} client{selected} was found. '
-               'Launch the diagnostic game app from Battle.net and run this command again.')
+               'Keep Battle.net open and launch the installed diagnostic game with Play, '
+               'then run this command again.')
     if detail:
         message += ' ' + detail
     raise RuntimeError(message)
@@ -206,6 +211,51 @@ def validate_client(app):
     if digest.hexdigest() not in allowed:
         raise RuntimeError(f'The executable differs from the researched {BUILD} client.')
     return digest.hexdigest() == profile.get('diagnostic_executable_sha256')
+
+
+def client_fingerprint(app):
+    paths = (app / 'Contents/Info.plist', app / 'Contents/MacOS/World of Warcraft')
+    result = []
+    for path in paths:
+        metadata = path.stat()
+        result.append((metadata.st_dev, metadata.st_ino, metadata.st_size,
+                       metadata.st_mtime_ns, metadata.st_ctime_ns))
+    return tuple(result)
+
+
+def require_diagnostic_client(app):
+    before = client_fingerprint(app)
+    diagnostic = validate_client(app)
+    after = client_fingerprint(app)
+    if before != after:
+        raise RuntimeError('The client changed while its files were being checked. '
+                           'Keep Battle.net open, let its check/update finish, close WoW, '
+                           'and reinstall the matching diagnostic client before clicking Play.')
+    if not diagnostic:
+        raise RuntimeError('Battle.net restored the original executable. '
+                           'Keep Battle.net open, let its check/update finish, and close WoW. '
+                           'Run Install.command again, then click Play and run Start.command.')
+    return after
+
+
+def diagnostic_client_guard(app):
+    fingerprint = require_diagnostic_client(app)
+
+    def check():
+        nonlocal fingerprint
+        try:
+            changed = client_fingerprint(app) != fingerprint
+        except OSError as error:
+            raise RuntimeError('Client files became unavailable while waiting. '
+                               'Keep Battle.net open, let its check/update finish, close WoW, '
+                               'and reinstall the diagnostic client before clicking Play.') from error
+        if changed:
+            try:
+                fingerprint = require_diagnostic_client(app)
+            except (OSError, RuntimeError) as error:
+                raise RuntimeError(f'The client changed while waiting. {error}') from error
+
+    return check
 
 
 def show_status(endpoints):
@@ -335,7 +385,7 @@ def main(argv=None):
         return 0
     if args.check:
         diagnostic = validate_client(app)
-        kind = 'diagnostic' if diagnostic else 'original (capture library is not loaded)'
+        kind = 'diagnostic' if diagnostic else 'original on disk (diagnostic executable is not installed)'
         print(f'Verified {kind} client 12.1.7.{BUILD}, executable SHA256 matched.')
         return 0
     if args.status:
@@ -345,19 +395,15 @@ def main(argv=None):
             return 1
         show_status(endpoints)
         return 0
-    diagnostic = validate_client(app)
-    if not diagnostic:
-        endpoints = discover(args.pid, deadline=time.monotonic() + SOCKET_TIMEOUT)
-        if not any(endpoint.status['ok'] and endpoint.status['ready'] for endpoint in endpoints):
-            raise RuntimeError('Battle.net restored the original executable. '
-                               'Close WoW and run Install.command to restore the diagnostic client.')
-    locale = validate_locale(args.locale or infer_locale(app))
-    print(f'Waiting up to {int(WAIT_SECONDS)} seconds for diagnostic WoW Retail {BUILD}.', flush=True)
-    endpoint = choose_endpoint(args.pid)
     if args.stop:
+        endpoint = choose_endpoint(args.pid, wait_seconds=SOCKET_TIMEOUT)
         state = stop_recording(endpoint)
         print(f"Recording stopped in PID {endpoint.pid}, packets {state['packets']}.")
         return 0
+    check_client = diagnostic_client_guard(app)
+    locale = validate_locale(args.locale or infer_locale(app))
+    print(f'Waiting up to {int(WAIT_SECONDS)} seconds for diagnostic WoW Retail {BUILD}.', flush=True)
+    endpoint = choose_endpoint(args.pid, check_client=check_client)
     return record(endpoint, locale, args.output_dir)
 
 

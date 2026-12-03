@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Publication adaptation 2026-12-03: use a repository-local staging directory.
-"""Prepare, install and restore the exact macOS Retail 71240 capture client.
+"""Prepare, install and restore the exact macOS Retail 71263 capture client.
 
 Preparation only writes to this package and its workspace staging directory.
 Installation replaces Contents inside the selected application after a verified
@@ -25,8 +25,8 @@ import uuid
 PACKAGE = Path(__file__).resolve().parent
 DEFAULT_APP = Path('/Applications/World of Warcraft/_retail_/World of Warcraft.app')
 DEFAULT_STAGING = PACKAGE / 'prepared-client'
-EXPECTED_VERSION = '12.1.7.71240'
-EXPECTED_ORIGINAL_SHA256 = 'c9edc3ff62f3d24d2c601e125ea64d2f1e3ed150937e3fccd37aad63b97811e5'
+EXPECTED_VERSION = '12.1.7.71263'
+EXPECTED_ORIGINAL_SHA256 = 'f59cf28a34cfb764f744b11b951f6232f3f61446ae0bf6dad67fe4570ad33a0a'
 LIBRARY_NAME = 'RetailSniffer.dylib'
 LOAD_PATH = '@executable_path/../Frameworks/' + LIBRARY_NAME
 EXECUTABLE = Path('Contents/MacOS/World of Warcraft')
@@ -108,7 +108,7 @@ def validate_original(app):
         raise RuntimeError(f'Expected client {EXPECTED_VERSION}; found {version(app)}')
     actual = sha256(app / EXECUTABLE)
     if actual != EXPECTED_ORIGINAL_SHA256:
-        raise RuntimeError('The executable is not the researched original Retail 71240. No files changed.')
+        raise RuntimeError('The executable is not the researched original Retail 71263. No files changed.')
     if {entry.name for entry in app.iterdir()} != {'Contents'}:
         raise RuntimeError('Unexpected files outside the application Contents directory. No files changed.')
 
@@ -183,7 +183,7 @@ def prepare(source, staging):
             # Battle.net repair can restore only the main executable while
             # leaving the previously installed, known capture library behind.
             # Reapply only our identical library in the staging copy.
-            if not destination_library.is_file() or sha256(destination_library) != sha256(library):
+            if not destination_library.is_file() or sha256(destination_library) not in {sha256(library), '4806265b7b837c7ca64ceafb7850deb83bf4b61d876e945a01b9a4dc4f5b0f6b'}:
                 raise RuntimeError('The original app contains an unrecognized RetailSniffer.dylib')
             destination_library.unlink()
         destination_library.parent.mkdir(parents=True, exist_ok=True)

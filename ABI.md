@@ -1,79 +1,15 @@
-# ARM64 Retail 12.1.7.71240 capture profile
+# Retail 12.1.7.71263 ARM64 capture ABI
 
-Preferred image base: `0x100000000`. This profile documents the exact macOS
-ARM64 Retail 12.1.7.71240 executable identified in `profile.json`. Addresses and
-names below were checked against the unpacked runtime code; function names are
-inferred. Proprietary executable bytes, plaintext dumps and disassemblies are
-not distributed in this repository.
+This profile is pinned to the original universal and ARM64 hashes in profile.json. It was checked against a runtime plaintext code image from an isolated copy of that exact client.
 
-On-disk `__text` is packed. The audited runtime text spans preferred VA
-`0x100004c00`, size `0x2ee73a0`. The hashes in `profile.json` identify the original
-universal executable, its ARM64 slice and that audited runtime text.
+Send entry: VA `0x1010b67b8`, RVA `0x10b67b8`, function size 908 bytes. Entry bytes: `ff4302d1fc6f03a9fa6704a9f85f05a9`.
 
-## Send
+Send arguments are x0 NetClient, x1 CDataStore, x2 connection selector. NetClient state at +0xb0 must equal 5. CDataStore has buffer +8, capacity +0x10, size +0x14, cursor +0x18. The selector helper at `0x1000ca414` checks unsigned selector <2; it is confirmed by the actual BL at `0x1010b680c`. The adjacent helper at ca408 checks <8 and is not the selected helper.
 
-Entry VA `0x1010b94c8`, RVA `0x10b94c8`; first 16 bytes:
-`ff4302d1fc6f03a9fa6704a9f85f05a9`. These are PC-independent stack operations.
-Registers: x0 NetClient, x1 CDataStore, x2 requested connection index.
+Receive entry: VA `0x1010b6f4c`, RVA `0x10b6f4c`, function size 1396 bytes. Entry bytes: `ff4306d1fc6f14a9f85f15a9f65716a9`.
 
-The audited send entry shows x0/x1/x2 saved to x20/x22/x21 at `0x1010b94e8..f0`.
-It acquires the NetClient lock and requires uint32 `[NetClient+0xb0] == 5`
-at `0x1010b9500..08`. At `0x1010b950c..14` it computes
-`size - readPosition` from CDataStore offsets 0x14 and 0x18 and rejects zero.
+Receive arguments are x0 NetClient, x1 connection, x2 context, x3 packet buffer, w4 length including 4-byte opcode. Connection slots are at +0x1b8, count4; per-connection flags at +0x248 + index*0x148, bit0 indicates completed greeting. Multiple/compressed wrapper opcodes remain 0x4e000d/0x4e000e, so outer containers are excluded while recursive decoded packets are recorded. Recursive calls at 0x1010b70f0 and0x1010b76f4 target the receive entry; decompressor is0x1010b7568.
 
-The datastore helper independently verifies the serialized buffer layout in helper
-`0x100039030`: data pointer at 0x8, capacity at 0x10, size at 0x14, read cursor
-at 0x18. At `0x100039090..9c` it returns data+cursor and advances cursor by the
-requested byte count. The first unread uint32 is the opcode; payload follows.
-Capture must validate cursor <= size <= capacity and byteCount >= 4.
+Both entry prologues are within LC_FUNCTION_STARTS boundaries. Two independent full-function audits found no changed capture ABI/layout instructions; changed references were branch/global relocations. Hook installation still requires matching exact prologue bytes and exact bundle build. The gateway preserves the existing ARM64 register snapshot ABI.
 
-The route helper at `0x1000cd1bc` is exactly unsigned(w0) < 2. Valid requested
-routes 0 and 1 are copied into x26. Otherwise routing is selected by opcode.
-Therefore the entry hook records the requested route; an automatic selector
-must remain UINT32_MAX rather than claim a known selected connection.
-
-The entry records send attempts before later rejection or transport failure.
-
-## Receive
-
-Entry VA `0x1010b9c5c`, RVA `0x10b9c5c`; first 16 bytes:
-`ff4306d1fc6f14a9f85f15a9f65716a9`. These are PC-independent stack operations.
-Registers: x0 NetClient, x1 connection object, x2 opaque context, x3 packet bytes,
-w4 byte count including the four-byte opcode.
-
-The audited receive entry rejects null x3 and counts <=3 at `0x1010b9c90..9c`.
-It compares the connection pointer against slots NetClient+0x1b8, +0x1c0,
-+0x1c8, +0x1d0. The original additionally calls connection vtable+0x108 and
-expects state 6 before processing. At `0x1010b9d88..94` the flags address is
-NetClient+0x248+connectionIndex*0x148, and bit0 gates the server greeting.
-The greeting is 52 bytes with the same SERVER TO CLIENT V2 text as Forever.
-The opcode is loaded from `[x3]` at `0x1010b9d98`.
-
-Wrappers remain `0x4e000d` (multiple) and `0x4e000e` (compressed).
-The multiple wrapper loops over inner packets and recursively calls the same
-receive entry at `0x1010b9e00`, with x3 set to the inner opcode and w4 its size.
-The compressed wrapper dispatches to `0x1010ba278`. The decompression helper verifies
-length/checksum/decompression checks and the recursive receive call at
-`0x1010ba404`, with decoded x3 buffer and w4 length. Skipping only the two outer
-wrapper opcodes captures recursive leaves once. Do not suppress nested receive
-callbacks solely because the original receive function is already executing.
-
-## Compatibility limits
-
-All fields consumed by the Forever 71139 packet callbacks are unchanged.
-Both entry signatures are identical to that build, although each signature is
-not globally unique: exact executable hash, RVA, and readiness checks remain
-necessary. The existing gateway must preserve GPRs, Q0..Q31, NZCV, FPCR and FPSR,
-and tailcall the displaced original because its return type was not established.
-
-The CVar/bot bridge was deliberately excluded. No server, certificate,
-gameplay, or anti-cheat change was made. Live packet capture and WowPacketParser
-coverage for build 71240 have not been validated by this profile audit.
-
-## Porting to another build
-
-Do not reuse these addresses for another executable. Re-audit its original
-hashes, entry instructions, argument registers, CDataStore layout, container
-recursion and readiness checks before enabling hooks. The repository does not
-include the proprietary client or the private analysis artifacts used for this
-profile.
+Validation: library compiled with warnings as errors; writer concurrency/bounds/exclusive-file tests passed, producing400 synthetic packets in both directions with build71263. An isolated runtime client reached READY; STATUS, START and STOP succeeded, with a valid empty PKT3.1 header. A separate read-only complete-record prefix of an ongoing gameplay capture validated as PKT 3.1 build 71263, with 20,558 packets (20,078 SMSG and 480 CMSG). The recording was not stopped or modified; raw captures and client code are not distributed. This does not establish WowPacketParser opcode coverage or support for any other client build.

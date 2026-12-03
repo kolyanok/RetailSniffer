@@ -33,8 +33,8 @@ static const uint8_t send_entry[16] = {
 static const uint8_t receive_entry[16] = {
     0xff,0x43,0x06,0xd1,0xfc,0x6f,0x14,0xa9,0xf8,0x5f,0x15,0xa9,0xf6,0x57,0x16,0xa9
 };
-static const uintptr_t send_va = 0x1010b94c8ULL;
-static const uintptr_t receive_va = 0x1010b9c5cULL;
+static const uintptr_t send_va = 0x1010b67b8ULL;
+static const uintptr_t receive_va = 0x1010b6f4cULL;
 static intptr_t image_slide;
 static PktWriter writer;
 static atomic_bool recording;
@@ -162,14 +162,14 @@ static void *install_capture(void *unused)
                 return NULL;
             }
             atomic_store_explicit(&hooks_ready, 1, memory_order_release);
-            event("READY build=71240 architecture=arm64 standby");
+            event("READY build=71263 architecture=arm64 standby");
             return NULL;
         }
         usleep(10000);
     }
     atomic_store_explicit(&current_error, "signature_timeout", memory_order_release);
     atomic_store_explicit(&reported_error, 1, memory_order_release);
-    event("ERROR expected 71240 instructions did not appear within 20 seconds.");
+    event("ERROR expected 71263 instructions did not appear within 20 seconds.");
     return NULL;
 }
 
@@ -296,7 +296,7 @@ static void send_status(int descriptor, int ok, const char *request_error)
     if (!quote_json(error, quoted_error, sizeof(quoted_error))) return;
 
     int length = snprintf(response, sizeof(response),
-        "{\"ok\":%s,\"build\":71240,\"pid\":%ld,\"ready\":%s,"
+        "{\"ok\":%s,\"build\":71263,\"pid\":%ld,\"ready\":%s,"
         "\"recording\":%s,\"packets\":%llu%s%s}\n",
         ok ? "true" : "false", (long)getpid(),
         ready ? "true" : "false", active ? "true" : "false", (unsigned long long)count,
@@ -342,7 +342,7 @@ static const char *start_recording(const char *locale, const char *path)
             atomic_store_explicit(&reported_error, 0, memory_order_release);
             atomic_store_explicit(&current_error, NULL, memory_order_release);
             atomic_store_explicit(&recording, 1, memory_order_release);
-            event("START build=71240");
+            event("START build=71263");
         }
     }
     pthread_rwlock_unlock(&capture_lock);
@@ -359,7 +359,7 @@ static const char *stop_recording(void)
         atomic_store_explicit(&reported_error, 1, memory_order_release);
     }
     pthread_rwlock_unlock(&capture_lock);
-    event("STOP build=71240");
+    event("STOP build=71263");
     return result ? "capture_close_failed" : NULL;
 }
 
@@ -416,7 +416,7 @@ static void *serve_control(void *unused)
     struct stat info;
     if (lstat(directory, &info) || !S_ISDIR(info.st_mode) ||
         info.st_uid != getuid() || (info.st_mode & 0777) != 0700) goto failed;
-    result = snprintf(address.sun_path, sizeof(address.sun_path), "%s/71240-%ld.sock",
+    result = snprintf(address.sun_path, sizeof(address.sun_path), "%s/71263-%ld.sock",
         directory, (long)getpid());
     if (result <= 0 || (size_t)result >= sizeof(address.sun_path)) goto failed;
     address.sun_len = (uint8_t)(offsetof(struct sockaddr_un, sun_path) + result + 1);
@@ -440,7 +440,7 @@ static void *serve_control(void *unused)
         unlink(address.sun_path);
         goto failed;
     }
-    event("CONTROL build=71240 ready");
+    event("CONTROL build=71263 ready");
     for (;;) {
         int descriptor = accept(listener, NULL, NULL);
         if (descriptor < 0) {
@@ -478,12 +478,12 @@ __attribute__((constructor)) static void initialize_capture(void)
     CFTypeRef version = bundle ? CFBundleGetValueForInfoDictionaryKey(bundle,
         CFSTR("CFBundleVersion")) : NULL;
     if (!version || CFGetTypeID(version) != CFStringGetTypeID() ||
-        !CFEqual(version, CFSTR("12.1.7.71240"))) return;
+        !CFEqual(version, CFSTR("12.1.7.71263"))) return;
 
     const char *log_path = getenv("RETAIL_CAPTURE_LOG");
     if (log_path)
         log_fd = open(log_path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
-    event("STANDBY build=71240 waiting for unpacked world-connection code.");
+    event("STANDBY build=71263 waiting for unpacked world-connection code.");
 
     pthread_t controller, installer;
     if (!pthread_create(&controller, NULL, serve_control, NULL)) {

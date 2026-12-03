@@ -10,7 +10,7 @@
 #include <stdio.h>
 #include <time.h>
 
-#define PKT_CLIENT_BUILD 71240u
+#define PKT_CLIENT_BUILD 71263u
 #define PKT_MAX_PAYLOAD (16u * 1024u * 1024u)
 
 typedef enum {

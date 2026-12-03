@@ -1,13 +1,13 @@
 {
-  "client_version": "12.1.7.71240",
+  "client_version": "12.1.7.71263",
   "architecture": "arm64",
   "image_base": "0x100000000",
-  "universal_sha256": "c9edc3ff62f3d24d2c601e125ea64d2f1e3ed150937e3fccd37aad63b97811e5",
-  "arm64_slice_sha256": "4d79256e14eb16cbe3148c84a1dc5a4f1c504ab9bcb611988e49b6168a7b6377",
-  "decrypted_text_sha256": "6ec1bda2665b70a5dc7857484e61b9b8fa21929eee36b690a4e49d6df3362684",
+  "universal_sha256": "f59cf28a34cfb764f744b11b951f6232f3f61446ae0bf6dad67fe4570ad33a0a",
+  "arm64_slice_sha256": "22261f6b97c8b57df7b68786ff69952906f1311e08fb1fc436cef6cfd6389b23",
+  "decrypted_text_sha256": "ad3efa87bcc418c81380b24cc8c40d4b0857b47ef00916fc6f626ec03028b1af",
   "send": {
     "name": "NetClient_Send2 inferred",
-    "rva": "0x10b94c8",
+    "rva": "0x10b67b8",
     "entry_bytes": "ff4302d1fc6f03a9fa6704a9f85f05a9",
     "registers": {
       "x0": "NetClient*",
@@ -25,12 +25,12 @@
       0,
       1
     ],
-    "selector_helper_va": "0x1000cd1bc",
-    "datastore_read_helper_va": "0x100039030"
+    "selector_helper_va": "0x1000ca414",
+    "datastore_read_helper_va": "0x10003623c"
   },
   "receive": {
     "name": "NetClient_HandleData inferred",
-    "rva": "0x10b9c5c",
+    "rva": "0x10b6f4c",
     "entry_bytes": "ff4306d1fc6f14a9f85f15a9f65716a9",
     "registers": {
       "x0": "NetClient*",
@@ -51,21 +51,19 @@
     "greeting_length": 52,
     "greeting_ascii": "WORLD OF WARCRAFT CONNECTION - SERVER TO CLIENT - V2",
     "opcode_size": 4,
-    "multiple_recursion_call_va": "0x1010b9e00",
-    "decompress_helper_va": "0x1010ba278",
-    "decompress_recursion_call_va": "0x1010ba404"
+    "multiple_recursion_call_va": "0x1010b70f0",
+    "decompress_helper_va": "0x1010b7568",
+    "decompress_recursion_call_va": "0x1010b76f4"
   },
-  "proof_status": "Manual ARM64 instruction audit of the exact 71240 executable, with runtime hook readiness and START/STOP checks. This profile is specific to the documented hashes; it does not establish compatibility with another client build.",
+  "proof_status": "Manual ARM64 instruction audit of exact 71263 runtime plaintext, independently cross-checked. Runtime hook readiness and START/STOP passed; PKT writer and controller regression tests passed. A read-only complete-record prefix of a live gameplay capture validated as PKT 3.1 build 71263: 20558 packets, 20078 SMSG and 480 CMSG. Raw capture is not distributed.",
   "exclusions": [
     "No bot CVar bridge profile",
     "No certificate/server/anti-cheat patches"
   ],
   "text": {
-    "preferred_va": "0x100004c00",
-    "size": "0x2ee73a0",
-    "file_offset": "0x4c00",
-    "plaintext_entropy_bits_per_byte": 6.788155305449798
-  },
-  "diagnostic_executable_sha256": "71ed62a49804fbef9334a3709925fcf7e7a0637151d1df2286449688ece226ac",
-  "diagnostic_library_sha256": "4806265b7b837c7ca64ceafb7850deb83bf4b61d876e945a01b9a4dc4f5b0f6b"
+    "preferred_va": "0x100002000",
+    "size": "0x2ee5fb8",
+    "file_offset": "0x2000",
+    "plaintext_entropy_bits_per_byte": 6.787698546721004
+  }
 }

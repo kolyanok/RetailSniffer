@@ -3,6 +3,7 @@ set -eu
 repo_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 test_dir=$(mktemp -d "$repo_dir/.test-work.XXXXXX")
 trap 'rm -rf "$test_dir"' EXIT HUP INT TERM
+python3 -B "$repo_dir/tests/controller_test.py"
 /usr/bin/clang -std=c11 -Wall -Wextra -Werror -pthread -I"$repo_dir/src" \
     "$repo_dir/tests/writer_test.c" "$repo_dir/src/pkt_writer.c" -o "$test_dir/writer_test"
 "$test_dir/writer_test" "$test_dir/capture.pkt"
@@ -18,5 +19,5 @@ assert summary['build_matches'], summary
 assert sorted(summary['directions'].values()) == [200, 200], summary
 assert summary['payload_bytes'] == 1600, summary
 assert capture.stat().st_mode & 0o077 == 0
-print('PKT inspector: 400 packets, both directions, build 71240, owner-only file passed')
+print('PKT inspector: 400 packets, both directions, build 71263, owner-only file passed')
 PY
